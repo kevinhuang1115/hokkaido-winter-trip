@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>北海道 7 日冬雪之旅｜互動地圖與每日導覽</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+    }
+    #map {
+      height: 400px;
+      width: 100%;
+      z-index: 1;
+    }
+    @media (min-width: 1024px) {
+      #map {
+        height: 620px;
+      }
+    }
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/30">
+            <i data-lucide="snowflake" class="w-5 h-5"></i>
+          </span>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">北海道 7 日冬雪之旅｜互動地圖與每日導覽</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>📅 12/15（二）– 12/21（一）</span>
+          <span>🎫 JR 札幌－富良野 4 日周遊券（12/17–12/20）</span>
+          <span>🚫 不吃羊肉・零宗教建築</span>
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="open-info-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition shadow-sm cursor-pointer">
+          <i data-lucide="ticket" class="w-4 h-4"></i>
+          <span>票券・航班・現金備忘</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Day Selector Bar -->
+    <div class="border-t border-white/10 bg-slate-900/60">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar" id="day-tabs">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left: Interactive Map -->
+      <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex items-center gap-2">
+            <i data-lucide="map" class="w-4 h-4 text-sky-600"></i>
+            <span id="map-title" class="font-semibold text-sm text-slate-800">全行程總覽地圖</span>
+          </div>
+          <!-- Category Filter -->
+          <div class="flex items-center gap-1.5 flex-wrap" id="category-filters">
+            <button data-cat="all" class="cat-btn px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-white cursor-pointer">全部</button>
+            <button data-cat="attraction" class="cat-btn px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">景點</button>
+            <button data-cat="food" class="cat-btn px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">美食</button>
+            <button data-cat="hotel" class="cat-btn px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">住宿</button>
+            <button data-cat="transit" class="cat-btn px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">交通</button>
+          </div>
+        </div>
+        <div id="map"></div>
+        <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block"></span>景點</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>美食</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>住宿</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block"></span>交通</span>
+          </div>
+          <span>點擊地圖標記或右側卡片可查看導航連結</span>
+        </div>
+      </section>
+
+      <!-- Right: Day Itinerary & Reminders -->
+      <section class="lg:col-span-5 space-y-4">
+        <!-- Day Summary Card -->
+        <div id="day-summary-card" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Timeline List -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+            <h2 class="font-semibold text-sm text-slate-800 flex items-center gap-2">
+              <i data-lucide="route" class="w-4 h-4 text-sky-600"></i>
+              <span id="timeline-heading">每日路線與時間軸</span>
+            </h2>
+            <span id="stop-count" class="text-xs font-medium text-slate-500"></span>
+          </div>
+          <div id="timeline-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal: Tickets, Flights & Budget -->
+  <div id="info-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+          <i data-lucide="clipboard-list" class="w-5 h-5 text-sky-600"></i>
+          <span>行程總覽｜航班・住宿・JR 指定席・預算</span>
+        </h3>
+        <button id="close-info-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5 text-sm">
+        <!-- Flights -->
+        <div>
+          <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-1.5">
+            <i data-lucide="plane" class="w-4 h-4 text-sky-600"></i> 中華航空航班資訊
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-100">
+              <div class="text-xs font-semibold text-sky-700">去程｜12/15（二）CI130</div>
+              <div class="font-bold text-slate-900 mt-0.5">桃園 T2 08:35 → 新千歲 13:20</div>
+            </div>
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-100">
+              <div class="text-xs font-semibold text-sky-700">回程｜12/21（一）CI2131</div>
+              <div class="font-bold text-slate-900 mt-0.5">新千歲 10:40 → 桃園 T2 14:20</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hotels -->
+        <div>
+          <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-1.5">
+            <i data-lucide="bed-double" class="w-4 h-4 text-emerald-600"></i> 住宿安排（均附大浴場）
+          </h4>
+          <ul class="space-y-2 text-slate-700">
+            <li class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="font-semibold text-slate-900">12/15–12/18（3 晚）：札幌埃米恩酒店（Hotel Emion Sapporo）</span><br/>
+              <span class="text-xs text-slate-500">札幌站北口地下通道直通，設有大浴場</span>
+            </li>
+            <li class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="font-semibold text-slate-900">12/18–12/20（2 晚）：Hotel Amanek 旭川</span><br/>
+              <span class="text-xs text-slate-500">旭川站前步行 3 分鐘，頂樓「四季之湯」露天大浴場</span>
+            </li>
+            <li class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="font-semibold text-slate-900">12/20–12/21（1 晚）：千歲 JR 酒店（JR Inn Chitose）</span><br/>
+              <span class="text-xs text-slate-500">JR 千歲站東口步行 30 秒，設有住客專屬大浴場</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- JR Pass -->
+        <div>
+          <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-1.5">
+            <i data-lucide="train-front" class="w-4 h-4 text-indigo-600"></i> JR 札幌－富良野 4 日周遊券（12/17–12/20）指定席
+          </h4>
+          <div class="space-y-1.5 text-xs sm:text-sm">
+            <div class="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-100 flex flex-wrap justify-between gap-2">
+              <span class="font-semibold">12/17 Day 3｜札幌 10:00 → 小樽 10:41</span>
+              <span class="text-indigo-700 font-medium">Airport 35 號｜4 號車 3 番 A、B 席</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-100 flex flex-wrap justify-between gap-2">
+              <span class="font-semibold">12/18 Day 4｜札幌 11:00 → 旭川 12:25</span>
+              <span class="text-indigo-700 font-medium">Lilac 13 號｜2 號車 9 番 A、B 席</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-100 flex flex-wrap justify-between gap-2">
+              <span class="font-semibold">12/20 Day 6｜旭川 09:00 → 札幌 10:25</span>
+              <span class="text-indigo-700 font-medium">Lilac 12 號｜3 號車 5 番 A、B 席</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex flex-wrap justify-between gap-2">
+              <span class="font-semibold">12/20 Day 6｜札幌 15:36 → 新千歲 16:15</span>
+              <span class="text-amber-800 font-medium">Airport 154 號｜4 號車 u-seat（待確認／劃位 A、B 席）</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Money & Rules -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-100">
+            <h5 class="font-bold text-amber-900 mb-1">💴 Suica 與日圓現金</h5>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              • <strong>Suica</strong>：每人 ¥3,500–5,000（札幌圈 JR、地鐵、市電；<strong>旭川公車不支援</strong>）。<br/>
+              • <strong>現金</strong>：兩人合計 ¥45,000–60,000（旭川公車、計程車、滑雪場、Saera、風來堂、市集）。
+            </p>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-100">
+            <h5 class="font-bold text-rose-900 mb-1">📌 行程原則</h5>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              • <strong>完全不吃羊肉</strong>（避開成吉思汗烤肉）。<br/>
+              • <strong>100% 零廟宇、零宗教建築</strong>。
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TRIP_DAYS = [
+      {
+        id: 'all',
+        label: '全行程總覽',
+        shortLabel: '總覽',
+        date: '12/15 – 12/21',
+        title: '北海道 7 日冬雪之旅（新千歲・札幌・小樽・旭川・千歲）',
+        color: '#0284c7',
+        tips: [
+          '12/15 抵達新千歲機場 B1 領取 JR 4 日周遊券，並設定 12/17 啟用。',
+          '12/17–12/20 搭乘指定席請依車廂與座位號碼入座，Airport 154 號 u-seat 需確認劃位。',
+          '旭川路線公車不支援 Suica，請備妥日圓零錢與紙鈔。'
+        ],
+        stops: []
+      },
+      {
+        id: 'day1',
+        label: 'Day 1｜12/15 (二)',
+        shortLabel: 'Day 1',
+        date: '12/15（二）',
+        title: '抵達札幌 → 舊廳舍＋時計台 → Saera 三明治 → 藻岩山夜景 → 薄野拉麵',
+        color: '#0284c7',
+        tips: [
+          '14:00–14:40 於機場 B1 JR 服務處領取 4 日周遊券（設定 12/17 啟用）。',
+          '14:48 搭 JR 快速 Airport 148 號至札幌（刷 IC 卡 ¥1,230）。',
+          'Saera（さえら）三明治只收現金，17:10 前往大通站 19 號出口 B3 外帶。',
+          '藻岩山免費接駁車 17:15 起每 15 分鐘一班，纜車來回 ¥2,100。'
+        ],
+        stops: [
+          { name: '新千歲機場', time: '13:20–14:48', cat: 'transit', lat: 42.78792, lng: 141.680347, note: '華航 CI130 抵達；B1 JR 服務處領 4 日周遊券（設 12/17 啟用），搭 14:48 Airport 148 號。' },
+          { name: 'JR 札幌站', time: '15:28', cat: 'transit', lat: 43.068567, lng: 141.35071, note: '快速 Airport 148 號抵達（刷 IC 卡 ¥1,230），走北口地下通道往飯店。' },
+          { name: '札幌埃米恩酒店', time: '15:35–15:55', cat: 'hotel', lat: 43.070941, lng: 141.354065, note: 'Hotel Emion Sapporo 辦理入住並寄放大件行李，晚上泡大浴場。' },
+          { name: '北海道廳舊本廳舍（紅磚廳舍）', time: '16:00–16:35', cat: 'attraction', lat: 43.063941, lng: 141.347961, note: '市區歷史地標雪景散步。' },
+          { name: '札幌市時計台', time: '16:35–17:10', cat: 'attraction', lat: 43.062517, lng: 141.353661, note: '16:30 點燈，把握日落後藍調時段拍照。' },
+          { name: 'Saera（さえら）三明治', time: '17:10–17:20', cat: 'food', lat: 43.060283, lng: 141.354334, note: '大通站 19 號出口 B3 外帶招牌三明治（只收現金）。' },
+          { name: '藻岩山空中纜車', time: '17:55–19:15', cat: 'attraction', lat: 43.031547, lng: 141.333056, note: '市電至纜車入口站轉 17:45 免費接駁車；纜車來回 ¥2,100，山頂室內吃三明治賞夜景。' },
+          { name: '元祖札幌拉麵橫丁＆Parfaiteria Pal', time: '20:00–21:30', cat: 'food', lat: 43.054738, lng: 141.354252, note: '晚餐吃味噌叉燒拉麵，宵夜品嚐水果雪酪夜聖代後搭南北線回飯店。' }
+        ]
+      },
+      {
+        id: 'day2',
+        label: 'Day 2｜12/16 (三)',
+        shortLabel: 'Day 2',
+        date: '12/16（三）',
+        title: '白色戀人公園 → 湯咖哩 → 中島公園 → 大通燈樹節 → 二條市場壽喜燒',
+        color: '#2563eb',
+        tips: [
+          '全程使用札幌地鐵（東西線、南北線）與步行，請確認 Suica 餘額充足。',
+          '大通公園白色燈樹節＆慕尼黑聖誕市集 16:00 點燈後氣氛最佳，記得保暖。',
+          '晚上至二條市場／狸小路 1 丁目享用平價和牛壽喜燒（每人約 ¥2,500–4,000），不吃羊肉。'
+        ],
+        stops: [
+          { name: '白色戀人公園', time: '10:15–12:30', cat: 'attraction', lat: 43.088695, lng: 141.271613, note: '地鐵東西線「宮之澤站」步行 7 分鐘；歐風城堡雪景與巧克力工廠。' },
+          { name: 'Soup Curry GARAKU', time: '13:00–14:15', cat: 'food', lat: 43.058377, lng: 141.358892, note: '地鐵回大通站享用暖胃湯咖哩（備案：Treasure）。' },
+          { name: '中島公園・豐平館', time: '14:25–15:45', cat: 'attraction', lat: 43.046225, lng: 141.352445, note: '搭地鐵南北線前往，雪景林道散步與欣賞明治洋風建築豐平館。' },
+          { name: '大通公園（燈樹節＆聖誕市集）', time: '16:00–18:30', cat: 'attraction', lat: 43.059701, lng: 141.346461, note: '逛慕尼黑聖誕市集喝熱紅酒、吃德國香腸（市集多收現金）。' },
+          { name: '二條市場周邊（和牛壽喜燒）', time: '18:45–20:30', cat: 'food', lat: 43.058201, lng: 141.358445, note: '二條市場／狸小路 1 丁目享用平價和牛壽喜燒（每人約 ¥2,500–4,000）。' },
+          { name: '狸小路商店街', time: '20:45', cat: 'attraction', lat: 43.057256, lng: 141.353104, note: '飯後逛街採買藥妝，再搭地鐵回飯店泡大浴場。' }
+        ]
+      },
+      {
+        id: 'day3',
+        label: 'Day 3｜12/17 (四)',
+        shortLabel: 'Day 3',
+        date: '12/17（四）',
+        title: '小樽雪景一日遊 ＆ 三角市場現蒸活蟹（JR 周遊券 Day 1）',
+        color: '#0d9488',
+        tips: [
+          '今日啟用「JR 札幌－富良野 4 日周遊券」（Day 1）。',
+          '去程指定席：10:00 JR 快速 Airport 35 號｜4 號車 3 番 A、B 席。',
+          '晚餐「札幌沾麵 風來堂」只收現金，記得預留日圓紙鈔。'
+        ],
+        stops: [
+          { name: 'JR 札幌站（去程）', time: '10:00 發車', cat: 'transit', lat: 43.068567, lng: 141.35071, note: '搭 JR 快速 Airport 35 號｜4 號車 3 番 A、B 席前往小樽。' },
+          { name: 'JR 小樽站', time: '10:41 抵達', cat: 'transit', lat: 43.197648, lng: 140.993656, note: '出站左轉步行 1 分鐘即達三角市場；回程搭 17:36 或 18:00 快速列車返札幌。' },
+          { name: '小樽三角市場', time: '10:45–12:15', cat: 'food', lat: 43.198996, lng: 140.993732, note: '武田鮮魚店或滝波食堂現選活蟹現蒸，亦可搭「若鶏時代 なると」炸半雞。' },
+          { name: '小樽運河・淺草橋', time: '12:30–14:30', cat: 'attraction', lat: 43.199446, lng: 141.001838, note: '運河石造倉庫雪景漫步。' },
+          { name: '小樽音樂盒堂・堺町通老街', time: '14:30–17:00', cat: 'attraction', lat: 43.190533, lng: 141.008059, note: '品嚐北菓樓「夢不思議」泡芙、LeTAO 雙層起司蛋糕，看古董蒸汽鐘。' },
+          { name: '札幌沾麵 風來堂（札幌市區）', time: '18:45–20:30', cat: 'food', lat: 43.058, lng: 141.351, note: '返抵札幌後享用濃郁沾麵（只收現金），回飯店泡湯。' }
+        ]
+      },
+      {
+        id: 'day4',
+        label: 'Day 4｜12/18 (五)',
+        shortLabel: 'Day 4',
+        date: '12/18（五）',
+        title: '札幌 → 旭川 → 聖誕禮物公園滑雪場（玩雪盆＋夜景）（JR 周遊券 Day 2）',
+        color: '#7c3aed',
+        tips: [
+          '10:40 退房。搭乘 11:00 特急紫丁香 13 號（Lilac 13）｜2 號車 9 番 A、B 席。',
+          '公車前往聖誕禮物公園滑雪場約 17:00 收班，下山務必請雪場櫃檯幫忙叫計程車回市區！',
+          '旭川公車與計程車、雪場夜間票（¥1,800）皆需準備現金。'
+        ],
+        stops: [
+          { name: 'JR 札幌站', time: '11:00 發車', cat: 'transit', lat: 43.068567, lng: 141.35071, note: '10:40 退房後搭 Lilac 13 號｜2 號車 9 番 A、B 席往旭川。' },
+          { name: 'JR 旭川站', time: '12:25 抵達', cat: 'transit', lat: 43.76276, lng: 142.358301, note: '14:45 於站前搭路線公車往滑雪場（需現金）。' },
+          { name: 'Hotel Amanek 旭川', time: '12:30 寄放 / 19:45 入住', cat: 'hotel', lat: 43.765107, lng: 142.35954, note: '站前步行 3 分鐘；晚上享受頂樓「四季之湯」露天雪景溫泉。' },
+          { name: '平和通買物公園', time: '12:45–14:30', cat: 'food', lat: 43.768656, lng: 142.361521, note: '車站商場或買物公園吃午餐（烤雞肉丼、豬肉丼或熱烏龍麵）＆買熱飲。' },
+          { name: '聖誕禮物公園滑雪場', time: '15:00–17:45', cat: 'attraction', lat: 43.761355, lng: 142.302077, note: '租雪盆玩雪、買 Night 夜間票（¥1,800）賞 17:30 後旭川夜景；17:45 叫計程車下山。' },
+          { name: '青葉拉麵 本店', time: '18:15–19:30', cat: 'food', lat: 43.766733, lng: 142.361096, note: '旭川老字號醬油叉燒拉麵暖身（只收現金）。' }
+        ]
+      },
+      {
+        id: 'day5',
+        label: 'Day 5｜12/19 (六)',
+        shortLabel: 'Day 5',
+        date: '12/19（六）',
+        title: '旭山動物園 → 男山造酒資料館 → The Sun 蔵人 → 旭川和牛燒肉（JR 周遊券 Day 3）',
+        color: '#db2777',
+        tips: [
+          '旭川公車不能刷 Suica！09:40 在 6 號站牌搭 41 號公車需付現 ¥670／人。',
+          '11:00 準時觀看旭山動物園「國王企鵝雪地漫步」。',
+          '14:40 在 8 號站牌搭道北巴士 70 號往男山酒造，若誤點可直接改搭計程車。',
+          '16:32 搭 JR 富良野線至神樂岡站可使用周遊券免費搭乘。'
+        ],
+        stops: [
+          { name: 'JR 旭川站（巴士站牌）', time: '09:40 / 14:40', cat: 'transit', lat: 43.76276, lng: 142.358301, note: '6 號站牌搭 41 號往動物園（付現 ¥670）；8 號站牌搭 70 號往男山酒造。' },
+          { name: '旭山動物園', time: '10:30–13:30', cat: 'attraction', lat: 43.769078, lng: 142.475947, note: '11:00 國王企鵝雪地漫步、北極熊館、海豹圓柱水槽，中央食堂吃午餐。' },
+          { name: '男山酒造資料館', time: '15:00–16:00', cat: 'attraction', lat: 43.79543, lng: 142.41202, note: '參觀百年釀酒工藝、試飲清酒與熱甘酒，16:00 搭計程車回旭川站。' },
+          { name: 'JR 神樂岡站', time: '16:36 抵達', cat: 'transit', lat: 43.744811, lng: 142.358326, note: '16:32 搭 JR 富良野線（周遊券免費），回程搭 17:42 班次或計程車。' },
+          { name: 'The Sun 蔵人 本店', time: '16:40–17:35', cat: 'food', lat: 43.748969, lng: 142.361469, note: '步行 3–5 分鐘品嚐現烤「藏生」生巧克力軟餅乾配熱飲。' },
+          { name: '旭川市區晚餐（焼肉 わらいや）', time: '18:00–19:30', cat: 'food', lat: 43.766, lng: 142.360, note: '首選「焼肉 わらいや」品嚐黑毛和牛與富良野牛（備案：山頭火總本店），回飯店泡湯。' }
+        ]
+      },
+      {
+        id: 'day6',
+        label: 'Day 6｜12/20 (日)',
+        shortLabel: 'Day 6',
+        date: '12/20（日）',
+        title: '特急回札幌 → 北海道大學 → 狸小路 → 新千歲機場採買 → 千歲（JR 周遊券 Day 4）',
+        color: '#ea580c',
+        tips: [
+          '周遊券最後一天！09:00 旭川搭 Lilac 12 號｜3 號車 5 番 A、B 席回札幌。',
+          '15:36 札幌搭 Airport 154 號｜第 4 節 u-seat 指定席（務必事先確認劃位 A、B 席）。',
+          '札幌站暫存大行李，15:15 準時取回行李搭車去機場。',
+          '晚上 20:00 搭 JR Airport 號 7 分鐘直達千歲站（周遊券涵蓋），入住千歲 JR 酒店。'
+        ],
+        stops: [
+          { name: 'JR 旭川站', time: '09:00 發車', cat: 'transit', lat: 43.76276, lng: 142.358301, note: '08:50 前退房帶行李進站，搭 Lilac 12 號｜3 號車 5 番 A、B 席。' },
+          { name: 'JR 札幌站（寄物）', time: '10:25–10:45', cat: 'transit', lat: 43.068567, lng: 141.35071, note: '站內寄物櫃暫存大行李；15:15 取回搭 15:36 Airport 154 號（4 號車 u-seat）。' },
+          { name: '北海道大學', time: '10:45–12:30', cat: 'attraction', lat: 43.071423, lng: 141.346847, note: '北口步行 5–7 分鐘，漫步白楊木林道、積雪銀杏大道與古河記念講堂。' },
+          { name: '狸小路商店街＆狸 COMICHI', time: '12:40–15:00', cat: 'food', lat: 43.057256, lng: 141.353104, note: '午餐吃熟食豬排、熟海鮮定食或十勝豚丼，補齊藥妝與防寒用品。' },
+          { name: '新千歲機場（採買＆晚餐）', time: '16:15–19:45', cat: 'attraction', lat: 42.78792, lng: 141.680347, note: '寄放行李後於 2F 買齊六花亭、北菓樓、LeTAO、Royce\'、真空干貝；3F 吃豚丼名人或一幻拉麵。' },
+          { name: 'JR 千歲站', time: '20:07 抵達', cat: 'transit', lat: 42.828065, lng: 141.652022, note: '20:00 自機場搭 JR 快速 Airport 號 7 分鐘直達（周遊券涵蓋）。' },
+          { name: '千歲 JR 酒店（JR Inn Chitose）', time: '20:10 入住', cat: 'hotel', lat: 42.828311, lng: 141.652562, note: '東口步行 30 秒，泡大浴場並打包託運行李。' }
+        ]
+      },
+      {
+        id: 'day7',
+        label: 'Day 7｜12/21 (一)',
+        shortLabel: 'Day 7',
+        date: '12/21（一）',
+        title: '千歲 → 新千歲機場 → 桃園返台',
+        color: '#4f46e5',
+        tips: [
+          '07:50 退房步行 30 秒至 JR 千歲站，搭車刷 IC 卡 ¥290（7 分鐘抵機場）。',
+          'Royce\' Bakery 現烤巧克力可頌 09:00 起供應，可在華航報到託運後享用。',
+          '10:40 華航 CI2131 起飛，預計 14:20 返抵桃園機場第二航廈。'
+        ],
+        stops: [
+          { name: '千歲 JR 酒店（JR Inn Chitose）', time: '07:50 退房', cat: 'hotel', lat: 42.828311, lng: 141.652562, note: '退房後步行 30 秒即達車站。' },
+          { name: 'JR 千歲站', time: '07:55–08:05', cat: 'transit', lat: 42.828065, lng: 141.652022, note: '搭快速 Airport 號前往新千歲機場（刷 IC 卡 ¥290）。' },
+          { name: '新千歲機場（返台）', time: '08:12–10:40', cat: 'transit', lat: 42.78792, lng: 141.680347, note: '華航 CI2131 報到託運，09:00 買 Royce\' 現烤巧克力可頌＆免稅店最後採購，10:40 起飛。' }
+        ]
+      }
+    ];
+
+    const CAT_STYLES = {
+      attraction: { label: '景點', bg: '#0284c7', badge: 'bg-sky-100 text-sky-800' },
+      food:       { label: '美食', bg: '#f59e0b', badge: 'bg-amber-100 text-amber-800' },
+      hotel:      { label: '住宿', bg: '#059669', badge: 'bg-emerald-100 text-emerald-800' },
+      transit:    { label: '交通', bg: '#4f46e5', badge: 'bg-indigo-100 text-indigo-800' }
+    };
+
+    let currentDayId = 'all';
+    let currentCat = 'all';
+    let map;
+    let markersLayer;
+    let routeLayer;
+    const markerRefs = {};
+
+    function initMap() {
+      map = L.map('map', { zoomControl: true }).setView([43.25, 141.65], 8);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+    }
+
+    function renderDayTabs() {
+      const container = document.getElementById('day-tabs');
+      container.innerHTML = '';
+      TRIP_DAYS.forEach(day => {
+        const btn = document.createElement('button');
+        const active = day.id === currentDayId;
+        btn.className = `shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer ${
+          active
+            ? 'bg-sky-500 text-slate-950 font-bold shadow-sm'
+            : 'bg-white/10 text-slate-200 hover:bg-white/20'
+        }`;
+        btn.textContent = day.id === 'all' ? '全行程總覽' : day.label;
+        btn.addEventListener('click', () => {
+          currentDayId = day.id;
+          renderAll();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function getVisibleStops() {
+      if (currentDayId === 'all') {
+        const seen = new Set();
+        const combined = [];
+        TRIP_DAYS.slice(1).forEach(d => {
+          d.stops.forEach((s, idx) => {
+            const key = `${s.name}_${s.lat}_${s.lng}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              combined.push({ ...s, dayLabel: d.shortLabel, dayColor: d.color, seq: combined.length + 1 });
+            }
+          });
+        });
+        return combined.filter(s => currentCat === 'all' || s.cat === currentCat);
+      }
+      const day = TRIP_DAYS.find(d => d.id === currentDayId);
+      return day.stops
+        .map((s, idx) => ({ ...s, dayLabel: day.shortLabel, dayColor: day.color, seq: idx + 1 }))
+        .filter(s => currentCat === 'all' || s.cat === currentCat);
+    }
+
+    function renderMap() {
+      markersLayer.clearLayers();
+      routeLayer.clearLayers();
+      Object.keys(markerRefs).forEach(k => delete markerRefs[k]);
+
+      const stops = getVisibleStops();
+      const dayObj = TRIP_DAYS.find(d => d.id === currentDayId);
+
+      // Draw route polyline for single day (using all stops of that day regardless of cat filter for continuity)
+      if (currentDayId !== 'all' && dayObj.stops.length > 1) {
+        const latlngs = dayObj.stops.map(s => [s.lat, s.lng]);
+        L.polyline(latlngs, {
+          color: dayObj.color,
+          weight: 4,
+          opacity: 0.75,
+          dashArray: '8, 6'
+        }).addTo(routeLayer);
+      }
+
+      const bounds = [];
+      stops.forEach((s, idx) => {
+        const catStyle = CAT_STYLES[s.cat] || CAT_STYLES.attraction;
+        const iconHtml = `<div class="custom-marker" style="background:${catStyle.bg};">${currentDayId === 'all' ? '•' : s.seq}</div>`;
+        const icon = L.divIcon({
+          html: iconHtml,
+          className: '',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+          popupAnchor: [0, -14]
+        });
+
+        const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
+        const popupHtml = `
+          <div class="min-w-[210px] max-w-[260px] p-0.5">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${catStyle.badge}">${catStyle.label}</span>
+              <span class="text-xs font-medium text-slate-500">${s.time}</span>
+            </div>
+            <div class="font-bold text-sm text-slate-900 mb-1">${s.name}</div>
+            <p class="text-xs text-slate-600 leading-relaxed mb-2.5">${s.note}</p>
+            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-700 underline">
+               在 Google 地圖開啟導航 →
+            </a>
+          </div>
+        `;
+
+        const marker = L.marker([s.lat, s.lng], { icon }).bindPopup(popupHtml);
+        marker.addTo(markersLayer);
+        markerRefs[idx] = { marker, stop: s };
+        bounds.push([s.lat, s.lng]);
+      });
+
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [45, 45], maxZoom: 14 });
+      }
+      document.getElementById('map-title').textContent =
+        currentDayId === 'all' ? '全行程總覽地圖（北海道 7 日）' : `${dayObj.label}｜路線導覽地圖`;
+    }
+
+    function renderSummaryAndTimeline() {
+      const dayObj = TRIP_DAYS.find(d => d.id === currentDayId);
+      const summaryEl = document.getElementById('day-summary-card');
+
+      const tipsHtml = dayObj.tips.map(t => `<li class="flex items-start gap-2"><span class="text-sky-600 font-bold mt-0.5">•</span><span>${t}</span></li>`).join('');
+      summaryEl.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">${dayObj.date}</span>
+          <span class="text-xs text-slate-400">點選下方站點可定位地圖</span>
+        </div>
+        <h2 class="text-base sm:text-lg font-bold text-slate-900 leading-snug mb-3">${dayObj.title}</h2>
+        <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-100">
+          <div class="text-xs font-bold text-amber-900 mb-1.5 flex items-center gap-1.5">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600"></i> 注意事項與票券提醒
+          </div>
+          <ul class="text-xs text-slate-700 space-y-1 leading-relaxed">${tipsHtml}</ul>
+        </div>
+      `;
+
+      const stops = getVisibleStops();
+      const listEl = document.getElementById('timeline-list');
+      document.getElementById('stop-count').textContent = `共 ${stops.length} 個地點`;
+      document.getElementById('timeline-heading').textContent =
+        currentDayId === 'all' ? '全行程重點地標清單' : `${dayObj.shortLabel} 路線時間軸`;
+
+      if (stops.length === 0) {
+        listEl.innerHTML = `<div class="p-6 text-center text-sm text-slate-500">此篩選條件下沒有地點，請切換類別或天數。</div>`;
+      } else {
+        listEl.innerHTML = stops.map((s, idx) => {
+          const catStyle = CAT_STYLES[s.cat] || CAT_STYLES.attraction;
+          const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
+          return `
+            <div class="stop-card p-3.5 hover:bg-sky-50/50 transition cursor-pointer flex items-start gap-3" data-idx="${idx}">
+              <div class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5 shadow-xs" style="background:${catStyle.bg};">
+                ${currentDayId === 'all' ? idx + 1 : s.seq}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <span class="font-bold text-sm text-slate-900">${s.name}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${catStyle.badge}">${catStyle.label}</span>
+                </div>
+                <div class="text-xs font-medium text-sky-700 mt-0.5">${currentDayId === 'all' ? `${s.dayLabel}｜` : ''}${s.time}</div>
+                <p class="text-xs text-slate-600 mt-1 leading-relaxed">${s.note}</p>
+                <div class="mt-2">
+                  <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+                     class="stop-gmap-link inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 hover:text-sky-800">
+                    <i data-lucide="navigation" class="w-3 h-3"></i> Google 地圖導航
+                  </a>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.stop-card').forEach(card => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('.stop-gmap-link')) return;
+            const idx = Number(card.dataset.idx);
+            const ref = markerRefs[idx];
+            if (ref) {
+              map.setView([ref.stop.lat, ref.stop.lng], 15, { animate: true });
+              ref.marker.openPopup();
+            }
+          });
+        });
+      }
+      lucide.createIcons();
+    }
+
+    function updateCategoryButtons() {
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        const active = btn.dataset.cat === currentCat;
+        btn.className = `cat-btn px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+          active ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+        }`;
+      });
+    }
+
+    function renderAll() {
+      renderDayTabs();
+      updateCategoryButtons();
+      renderMap();
+      renderSummaryAndTimeline();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      renderAll();
+
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentCat = btn.dataset.cat;
+          renderAll();
+        });
+      });
+
+      const modal = document.getElementById('info-modal');
+      document.getElementById('open-info-btn').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('close-info-btn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
